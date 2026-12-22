@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Review your visit</title>
+<style>
+html,body{background:#0c0c0c;color:#fff;margin:0}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #3f3f46;font-weight:600;font-size:15px;touch-action:manipulation}
+.chip[aria-pressed="true"]{background:#f97316;border-color:#f97316;color:#000}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+</head>
+<body class="font-sans">
+<main class="mx-auto max-w-md px-5 pt-7 pb-44">
+  <header class="border-b-4 border-orange-500 pb-4">
+    <h1 id="shop" class="text-4xl font-black leading-none tracking-tight"></h1>
+    <p class="mt-3 text-sm text-zinc-400">Scan, tap 2–3 tags or Auto, paste on Google Maps</p>
+  </header>
+
+  <button id="auto" type="button" class="mt-5 w-full rounded-xl border-2 border-orange-500 py-3 text-lg font-extrabold text-orange-500 active:bg-orange-500 active:text-black">Auto pick for me</button>
+
+  <div id="cats"></div>
+  <p id="note" role="status" class="mt-3 min-h-[1.25rem] text-sm text-orange-400"></p>
+
+  <div class="mt-2 flex items-center justify-between">
+    <label for="review" class="font-bold">Your review</label>
+    <button id="shuffle" type="button" class="min-h-[44px] px-3 font-semibold text-orange-500 disabled:opacity-40">Shuffle</button>
+  </div>
+  <textarea id="review" rows="5" class="w-full rounded-xl bg-white p-3 text-base text-black" placeholder="Tap 2 tags, or write your own"></textarea>
+  <p class="mt-1 text-xs text-zinc-400">Edit this so it matches your visit. Proceed copies it; on Google, press and hold the box and tap Paste.</p>
+</main>
+
+<footer class="fixed inset-x-0 bottom-0 border-t border-zinc-800 bg-black px-5 pt-3" style="padding-bottom:calc(12px + env(safe-area-inset-bottom))">
+  <div class="mx-auto max-w-md text-center">
+    <button id="go" type="button" class="w-full rounded-xl bg-orange-500 py-4 text-lg font-extrabold text-black disabled:bg-zinc-800 disabled:text-zinc-500">Proceed to Next</button>
+    <a id="direct" target="_blank" rel="noopener" class="mt-2 inline-block py-1 text-sm text-zinc-300 underline">Open Google Maps without copying</a>
+  </div>
+</footer>
+
+<script>
+/* ===== CONFIG: edit this block for another branch ===== */
+const CONFIG = {
+  SHOP_NAME: "The Kebab Nation",
+  // Review link: https://search.google.com/local/writereview?placeid=YOUR_PLACE_ID
+  GOOGLE_MAPS_URL: "https://search.google.com/local/writereview?placeid=ChIJf_DPFmlbozsRz2aGOco2Bfs",
+  MAX_SELECTIONS: 3,
+  // Each tag maps to its possible sentences. A new tag needs at least one.
+  CATEGORIES: {
+    "Food": {
+      "Juicy & Tender": [
+        "The kebabs were really good, soft and juicy.",
+        "Really tender kebabs, not dry at all.",
+        "The kebabs were tender and the meat was super soft."
+      ],
+      "Smoky Flavour": [
+        "Loved the smoky flavour on the skewers.",
+        "Nice smoky grill taste, definitely worth trying.",
+        "Cooked just right, soft inside with a nice char outside."
+      ],
+      "Hot & Fresh": [
+        "Food came out piping hot and freshly made.",
+        "Everything tasted fresh and not too oily.",
+        "You can tell they make it fresh off the grill."
+      ],
+      "Great Marinade": [
+        "The marinade has a really nice flavour, not too overpowering.",
+        "Well spiced and really good flavours.",
+        "Really good taste, the marinade is nice."
+      ],
+      "Spicy Kick": [
+        "If you like spicy food, you'll enjoy this place.",
+        "Good kick of spice without ruining the taste.",
+        "Nicely spiced with a good kick."
+      ],
+      "Filling Portions": [
+        "Portions are pretty filling.",
+        "Good quantity for the price.",
+        "You get a filling portion, great if you're craving kebabs."
+      ]
+    },
+    "Service & Vibe": {
+      "Quick Service": [
+        "Quick service, didn't have to wait long for our order.",
+        "They handled our order quickly.",
+        "Service was fast."
+      ],
+      "Friendly Staff": [
+        "Friendly and polite staff.",
+        "The guy at the counter was super helpful.",
+        "Very polite crew."
+      ],
+      "Clean Place": [
+        "Simple place with clean tables.",
+        "Nice, tidy outlet with good hygiene.",
+        "Clean setup and neat seating, felt comfortable eating here."
+      ]
+    },
+    "Overall": {
+      "Good Value": [
+        "Prices are fair.",
+        "Great value for money.",
+        "Solid food at fair prices."
+      ],
+      "Will Come Back": [
+        "Will definitely come back.",
+        "Definitely going to be a regular spot for me.",
+        "Would happily visit again."
+      ],
+      "Better Than Expected": [
+        "Didn't expect it to be this good honestly.",
+        "Honestly one of the better kebab spots around here.",
+        "Really nice food, better than I expected."
+      ]
+    }
+  }
+};
+/* ====================================================== */
+
+// Added only when 2 tags are picked, so the review is not too short.
+const CLOSERS = ["Really happy with it.", "No complaints at all.", "A good spot for kebabs."];
+
+const $ = id => document.getElementById(id);
+const review = $("review");
+const phrases = Object.assign({}, ...Object.values(CONFIG.CATEGORIES));
+let picked = [], edited = false, timer;
+
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+
+document.title = "Review " + CONFIG.SHOP_NAME;
+$("shop").textContent = CONFIG.SHOP_NAME;
+$("direct").href = CONFIG.GOOGLE_MAPS_URL;
+
+for (const [name, tags] of Object.entries(CONFIG.CATEGORIES)) {
+  const section = document.createElement("section");
+  section.innerHTML = '<h2 class="mb-3 mt-6 font-bold"></h2><div class="flex flex-wrap gap-2"></div>';
+  section.firstChild.textContent = name;
+  for (const tag of Object.keys(tags)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = tag;
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => toggle(tag);
+    section.lastChild.appendChild(b);
+  }
+  $("cats").appendChild(section);
+}
+
+function toggle(tag) {
+  $("note").textContent = "";
+  if (picked.includes(tag)) picked = picked.filter(t => t !== tag);
+  else {
+    picked.push(tag);
+    if (picked.length > CONFIG.MAX_SELECTIONS)
+      $("note").textContent = `Max ${CONFIG.MAX_SELECTIONS} tags, so “${picked.shift()}” was removed.`;
+  }
+  edited = false;
+  render();
+}
+
+function generate() {
+  const lines = mix(picked).map(t => pick(phrases[t]));
+  if (lines.length < 3) lines.push(pick(CLOSERS));
+  return lines.join(" ");
+}
+
+function render() {
+  document.querySelectorAll(".chip").forEach(b =>
+    b.setAttribute("aria-pressed", picked.includes(b.textContent)));
+  if (!edited) review.value = picked.length >= 2 ? generate() : "";
+  if (picked.length === 1) $("note").textContent = "Pick one more tag.";
+  buttons();
+}
+
+function buttons() {
+  $("go").disabled = !review.value.trim();
+  $("shuffle").disabled = picked.length < 2;
+}
+
+$("auto").onclick = () => {
+  const count = CONFIG.MAX_SELECTIONS;
+  picked = mix(Object.keys(phrases)).slice(0, count);
+  edited = false;
+  $("note").textContent = "Keep only what’s true for your visit.";
+  render();
+};
+$("shuffle").onclick = () => { edited = false; render(); };
+review.oninput = () => { edited = true; buttons(); };
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const t = document.createElement("textarea");
+  t.value = text; t.readOnly = true;
+  t.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
+  document.body.appendChild(t);
+  t.focus(); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  t.remove();
+  return ok;
+}
+
+$("go").onclick = async () => {
+  if (!await copy(review.value.trim())) {
+    $("note").textContent = "Copy was blocked. Press and hold the highlighted text, tap Copy, then use the Maps link below.";
+    review.focus(); review.select();
+    review.scrollIntoView({ block: "center" });
+    return;
+  }
+  // Same tab, so popup blockers don't stop it.
+  window.location.href = CONFIG.GOOGLE_MAPS_URL;
+};
+
+render();
+</script>
+</body>
+</html>
