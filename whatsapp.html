@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Kebab Nation — WhatsApp Follow-Up & Review Sender</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #0e0e10;
+      color: #f5f5f5;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 450px;
+      background: #18181c;
+      padding: 24px;
+      border-radius: 16px;
+      border: 1px solid #2e2e36;
+    }
+    h2 { margin: 0 0 6px; color: #f5b942; font-size: 21px; }
+    .sub { margin: 0 0 18px; color: #a8a8b4; font-size: 13px; }
+    label { display: block; font-size: 13px; margin: 12px 0 6px; color: #dcdce6; }
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #383842;
+      background: #101013;
+      color: #fff;
+      font-size: 15px;
+    }
+    .btn-green {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #25D366;
+      color: #082011;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .btn-outline {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #f5b942;
+      background: transparent;
+      color: #f5b942;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .preview {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #111114;
+      border: 1px dashed #363642;
+      font-size: 13px;
+      color: #cfcfd8;
+      white-space: pre-line;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>The Kebab Nation</h2>
+    <p class="sub">Instant WhatsApp Thank-You, Menu, Directions & Review</p>
+
+    <label for="name">Customer Name (Optional)</label>
+    <input id="name" type="text" placeholder="e.g., Rohan" oninput="updatePreview()" />
+
+    <label for="phone">Customer WhatsApp Number (10 digits)</label>
+    <input id="phone" type="tel" maxlength="10" placeholder="9876543210" />
+
+    <label for="greeting">Greeting</label>
+    <select id="greeting" onchange="updatePreview()">
+      <option value="auto">Auto (Morning / Afternoon / Evening)</option>
+      <option value="Good morning">Good morning</option>
+      <option value="Good afternoon">Good afternoon</option>
+      <option value="Good evening">Good evening</option>
+      <option value="Hello">Hello</option>
+    </select>
+
+    <button class="btn-green" onclick="sendMainMessage()">Open WhatsApp — Full Message</button>
+    <button class="btn-outline" onclick="sendReviewOnly()">Open WhatsApp — Quick Review Reminder</button>
+
+    <div class="preview" id="previewBox"></div>
+  </div>
+
+  <script>
+    const RESTAURANT_NAME = "The Kebab Nation";
+    const MENU_LINK = "https://techyyjambo.github.io/TheKebabNation/main.html";
+    const REVIEW_LINK = "https://techyyjambo.github.io/TheKebabNation/";
+    const MAPS_LINK = "https://maps.google.com/?q=The+Kebab+Nation"; // Replace with exact Google Maps link
+
+    function getGreeting() {
+      const choice = document.getElementById("greeting").value;
+      if (choice !== "auto") return choice;
+
+      const hour = new Date().getHours();
+      if (hour < 12) return "Good morning";
+      if (hour < 17) return "Good afternoon";
+      return "Good evening";
+    }
+
+    function getCustomerSuffix() {
+      const name = document.getElementById("name").value.trim();
+      return name ? `, ${name}` : "";
+    }
+
+    function buildFullMessage() {
+      const greeting = getGreeting();
+      const suffix = getCustomerSuffix();
+
+      return (
+        `${greeting}${suffix}! Thank you for dining with us at ${RESTAURANT_NAME}. We hope you enjoyed it.\n\n` +
+        `For our menu, click here:\n${MENU_LINK}\n\n` +
+        `For Google directions, click here:\n${MAPS_LINK}\n\n` +
+        `Loved the food? Leave us a quick review here:\n${REVIEW_LINK}\n\n` +
+        `— Team ${RESTAURANT_NAME}`
+      );
+    }
+
+    function buildReviewMessage() {
+      const suffix = getCustomerSuffix();
+      return (
+        `Hi${suffix}, just a quick reminder from ${RESTAURANT_NAME} — if you enjoyed your meal, a 10-second review helps us a lot:\n${REVIEW_LINK}`
+      );
+    }
+
+    function updatePreview() {
+      document.getElementById("previewBox").textContent = buildFullMessage();
+    }
+
+    function getCleanPhone() {
+      const raw = document.getElementById("phone").value.replace(/\D/g, "");
+      if (raw.length !== 10) {
+        alert("Enter a valid 10-digit mobile number.");
+        return null;
+      }
+      return raw;
+    }
+
+    function openWhatsApp(text) {
+      const phone = getCleanPhone();
+      if (!phone) return;
+      const url = `https://wa.me/91${phone}?text=${encodeURIComponent(text)}`;
+      window.open(url, "_blank");
+    }
+
+    function sendMainMessage() {
+      openWhatsApp(buildFullMessage());
+    }
+
+    function sendReviewOnly() {
+      openWhatsApp(buildReviewMessage());
+    }
+
+    updatePreview();
+  </script>
+</body>
+</html>
